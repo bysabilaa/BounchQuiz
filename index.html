@@ -1,0 +1,1449 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BounceQuiz - Klasifikasi Hewan (Kelas 3 SD)</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Fredoka & Nunito untuk nuansa ceria anak SD -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    /* Tipografi utama */
+    body {
+      font-family: 'Nunito', sans-serif;
+      background: linear-gradient(180deg, #fff7ed 0%, #ffedd5 45%, #fef9c3 100%);
+      min-height: 100vh;
+      overflow-x: hidden;
+      user-select: none;
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', sans-serif;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Area Canvas Permainan (Sangat Lebar 21:9 & Responsif) */
+    #arena-container {
+      position: relative;
+      width: 100%;
+      max-width: none;
+      aspect-ratio: 21 / 9;
+      min-height: 240px;
+      margin-left: auto;
+      margin-right: auto;
+      background: linear-gradient(180deg, #bae6fd 0%, #e0f2fe 45%, #fef9c3 72%, #bbf7d0 100%);
+      border: 4px solid #fb923c;
+      box-sizing: border-box;
+      box-shadow: inset 0 6px 24px rgba(251, 146, 60, 0.16), 0 12px 28px rgba(249, 115, 22, 0.18);
+      overflow: hidden;
+      transition: background 0.9s ease, border-color 0.9s ease, box-shadow 0.9s ease;
+    }
+
+    /* Tema suasana waktu di dalam arena */
+    #arena-container.time-pagi {
+      background: linear-gradient(180deg, #bae6fd 0%, #e0f2fe 44%, #fef9c3 74%, #bbf7d0 100%);
+      border-color: #fb923c;
+    }
+
+    #arena-container.time-siang {
+      background: linear-gradient(180deg, #38bdf8 0%, #7dd3fc 46%, #e0f2fe 74%, #86efac 100%);
+      border-color: #0284c7;
+    }
+
+    #arena-container.time-sore {
+      background: linear-gradient(180deg, #fb7185 0%, #fb923c 38%, #fde047 72%, #86efac 100%);
+      border-color: #ea580c;
+    }
+
+    #arena-container.time-malam {
+      background: linear-gradient(180deg, #0f172a 0%, #1e1b4b 46%, #312e81 74%, #14532d 100%);
+      border-color: #6366f1;
+      box-shadow: inset 0 6px 28px rgba(15, 23, 42, 0.55), 0 12px 28px rgba(30, 27, 75, 0.35);
+    }
+
+    /* Layer pemandangan alam di dalam arena */
+    .scenery-layer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* Transisi elemen langit & pemandangan */
+    .sky-celestial,
+    .scenery-hill,
+    .scenery-foliage,
+    .scenery-cloud,
+    .scenery-star {
+      transition: opacity 0.85s ease, transform 0.85s ease, fill 0.85s ease;
+    }
+
+    #arena-container.time-malam .scenery-star {
+      opacity: 0.92;
+    }
+    #arena-container:not(.time-malam) .scenery-star {
+      opacity: 0;
+    }
+
+    #arena-container.time-malam .scenery-cloud {
+      opacity: 0.35;
+    }
+    #arena-container:not(.time-malam) .scenery-cloud {
+      opacity: 0.95;
+    }
+
+    /* Canvas bola interaktif di atas pemandangan */
+    #ball-canvas {
+      position: relative;
+      display: block;
+      width: 100%;
+      height: 100%;
+      z-index: 2;
+      cursor: pointer;
+    }
+
+    /* Tombol suasana waktu */
+    .time-btn {
+      transition: all 0.2s ease;
+    }
+    .time-btn.active {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 10px rgba(15, 23, 42, 0.14);
+    }
+
+    /* Animasi pop-in modal soal */
+    @keyframes popIn {
+      0% {
+        opacity: 0;
+        transform: scale(0.9) translateY(12px);
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+      }
+    }
+
+    .animate-pop-in {
+      animation: popIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Animasi getar ringan saat jawaban salah */
+    @keyframes gentleShake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-6px); }
+      75% { transform: translateX(6px); }
+    }
+
+    .animate-shake {
+      animation: gentleShake 0.32s ease-in-out;
+    }
+
+    /* Tombol opsi jawaban */
+    .option-btn {
+      transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.2s ease, border-color 0.2s ease;
+    }
+    .option-btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 14px rgba(15, 23, 42, 0.12);
+    }
+    .option-btn:active:not(:disabled) {
+      transform: translateY(0);
+    }
+
+    /* Custom scrollbar untuk modal di layar kecil */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background-color: #fdba74;
+      border-radius: 9999px;
+    }
+  </style>
+  <!-- HEADER UTAMA: Baris atas (Judul kiri, Layar Penuh kanan) | Baris bawah (Mapel/Materi/Kelas kiri, Statistik/Kontrol kanan) -->
+  <header class="w-full bg-white/90 backdrop-blur-md border-b-2 border-orange-200 shadow-sm sticky top-0 z-20">
+    <div class="w-full px-3 sm:px-5 py-2.5 flex flex-col gap-2">
+      <!-- Baris Atas: Judul Aplikasi di Kiri Atas & Tombol Layar Penuh di Kanan Atas -->
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-orange-400 via-amber-400 to-rose-400 flex items-center justify-center text-white font-display font-bold text-xl shadow-md shrink-0">
+            BQ
+          </div>
+          <div class="min-w-0">
+            <h1 class="font-display text-3xl sm:text-4xl font-bold text-slate-800 leading-none tracking-tight truncate">
+              BounceQuiz
+            </h1>
+            <p class="text-xs sm:text-sm font-bold text-orange-600 mt-1 truncate">
+              Petualangan Kuis Bola Berwarna Anak SD
+            </p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <!-- Status Paused Badge (muncul saat dijeda) -->
+          <div id="paused-banner" class="hidden items-center gap-1.5 bg-amber-100 border border-amber-300 text-amber-800 px-3.5 py-1.5 rounded-full text-sm font-extrabold">
+            <span>⏸️</span>
+            <span>Permainan Dijeda</span>
+          </div>
+
+          <!-- Tombol Layar Penuh di Kanan Sejajar dengan Judul -->
+          <button
+            id="btn-fullscreen"
+            type="button"
+            onclick="toggleFullscreen()"
+            class="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white text-sm sm:text-base font-extrabold shadow-sm border border-emerald-600 cursor-pointer transition"
+            aria-label="Perbesar layar penuh"
+            title="Layar Penuh"
+          >
+            <svg id="fullscreen-icon-enter" class="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="15 3 21 3 21 9"></polyline>
+              <polyline points="9 21 3 21 3 15"></polyline>
+              <line x1="21" y1="3" x2="14" y2="10"></line>
+              <line x1="3" y1="21" x2="10" y2="14"></line>
+            </svg>
+            <svg id="fullscreen-icon-exit" class="hidden w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="4 14 10 14 10 20"></polyline>
+              <polyline points="20 10 14 10 14 4"></polyline>
+              <line x1="14" y1="10" x2="21" y2="3"></line>
+              <line x1="3" y1="21" x2="10" y2="14"></line>
+            </svg>
+            <span id="fullscreen-label">Layar Penuh</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Baris Bawah: Kotak Mapel, Materi, Kelas di Kiri Samping Sejajar dengan Kotak Progres, Skor, Poin, Jeda, Suara di Kanan -->
+      <div class="w-full flex flex-nowrap items-center justify-between gap-2 overflow-x-auto pb-0.5">
+        <!-- Kelompok Informasi Pembelajaran (Kiri) -->
+        <div class="flex flex-nowrap items-center gap-1.5 sm:gap-2 shrink-0">
+          <span class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-xl bg-sky-50 border border-sky-200 text-sky-800 text-xs sm:text-sm font-extrabold whitespace-nowrap">
+            <span>📚</span>
+            <span>Mapel: IPAS</span>
+          </span>
+          <span class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs sm:text-sm font-extrabold whitespace-nowrap">
+            <span>🐾</span>
+            <span>Materi: Klasifikasi Hewan</span>
+          </span>
+          <span class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-xl bg-purple-50 border border-purple-200 text-purple-800 text-xs sm:text-sm font-extrabold whitespace-nowrap">
+            <span>🎓</span>
+            <span>Kelas: 3 SD</span>
+          </span>
+        </div>
+
+        <!-- Kelompok Statistik & Tombol Kontrol (Kanan Samping Sejajar) -->
+        <div class="flex flex-nowrap items-center justify-end gap-1.5 sm:gap-2 shrink-0">
+          <div class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-xl bg-orange-50 border border-orange-200 text-orange-900 text-xs sm:text-sm font-extrabold tabular-nums whitespace-nowrap">
+            <span>🎯</span>
+            <span>Progres:</span>
+            <span id="header-progress" class="text-orange-600">0/30</span>
+          </div>
+
+          <div class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-xl bg-green-50 border border-green-200 text-green-900 text-xs sm:text-sm font-extrabold tabular-nums whitespace-nowrap">
+            <span>✅</span>
+            <span>Skor:</span>
+            <span id="header-correct" class="text-green-600">0</span>
+          </div>
+
+          <div class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs sm:text-sm font-extrabold tabular-nums whitespace-nowrap">
+            <span>⭐</span>
+            <span>Poin:</span>
+            <span id="header-points" class="text-amber-600">0</span>
+          </div>
+
+          <button
+            id="btn-pause"
+            type="button"
+            onclick="togglePause()"
+            class="inline-flex items-center justify-center gap-1 w-20 sm:w-24 px-2 sm:px-2.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-500 active:scale-95 text-slate-900 text-xs sm:text-sm font-extrabold shadow-sm border border-amber-500 cursor-pointer transition whitespace-nowrap"
+            aria-label="Jeda atau lanjutkan permainan"
+          >
+            <span id="pause-icon">⏸️</span>
+            <span id="pause-label">Jeda</span>
+          </button>
+
+          <button
+            id="btn-sound"
+            type="button"
+            onclick="toggleSound()"
+            class="inline-flex items-center justify-center gap-1 w-20 sm:w-24 px-2 sm:px-2.5 py-1.5 rounded-xl bg-indigo-500 hover:bg-indigo-600 active:scale-95 text-white text-xs sm:text-sm font-extrabold shadow-sm border border-indigo-600 cursor-pointer transition whitespace-nowrap"
+            aria-label="Aktifkan atau matikan suara"
+          >
+            <span id="sound-icon">🔊</span>
+            <span id="sound-label">Suara</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- KONTEN UTAMA -->
+  <main class="flex-1 w-full max-w-none mx-auto px-2 sm:px-3 py-2 flex flex-col justify-center items-center gap-2">
+    <!-- Bar Kontrol Suasana Alam (Kiri: Pagi/Siang/Sore/Malam | Kanan: Aturan Bola Abu-Abu) -->
+    <div class="w-full flex flex-wrap items-center justify-between gap-2 px-1">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="text-xs sm:text-sm font-extrabold text-slate-700 mr-1">Suasana Alam:</span>
+        <button
+          type="button"
+          data-time="pagi"
+          onclick="setTimeOfDay('pagi')"
+          class="time-btn active inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs sm:text-sm font-extrabold bg-amber-100 text-amber-900 border border-amber-300 cursor-pointer"
+        >
+          <span>🌅</span>
+          <span>Pagi</span>
+        </button>
+        <button
+          type="button"
+          data-time="siang"
+          onclick="setTimeOfDay('siang')"
+          class="time-btn inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs sm:text-sm font-extrabold bg-sky-100 text-sky-900 border border-sky-300 cursor-pointer"
+        >
+          <span>☀️</span>
+          <span>Siang</span>
+        </button>
+        <button
+          type="button"
+          data-time="sore"
+          onclick="setTimeOfDay('sore')"
+          class="time-btn inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs sm:text-sm font-extrabold bg-orange-100 text-orange-900 border border-orange-300 cursor-pointer"
+        >
+          <span>🌇</span>
+          <span>Sore</span>
+        </button>
+        <button
+          type="button"
+          data-time="malam"
+          onclick="setTimeOfDay('malam')"
+          class="time-btn inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs sm:text-sm font-extrabold bg-indigo-100 text-indigo-900 border border-indigo-300 cursor-pointer"
+        >
+          <span>🌙</span>
+          <span>Malam</span>
+        </button>
+      </div>
+
+      <!-- Aturan Bola Warna Abu-Abu di Sisi Kanan -->
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/90 border border-slate-300 shadow-sm text-xs sm:text-sm font-extrabold text-slate-700">
+        <span class="inline-block w-3.5 h-3.5 rounded-full bg-slate-400 border border-slate-500"></span>
+        <span>Aturan: Bola warna abu-abu = soal sudah terjawab</span>
+      </div>
+    </div>
+
+    <!-- Container Canvas 21:9 Sangat Lebar + Pemandangan Alam Anak SD -->
+    <div id="arena-container" class="w-full max-w-none rounded-3xl time-pagi">
+      <!-- Ilustrasi Pemandangan Alam Ramah Anak SD (SVG) -->
+      <svg class="scenery-layer" viewBox="0 0 1400 600" preserveAspectRatio="none" aria-hidden="true">
+        <!-- Bintang-bintang (muncul saat malam) -->
+        <g class="scenery-star" fill="#fef08a">
+          <circle cx="130" cy="80" r="3" />
+          <circle cx="260" cy="125" r="2.5" />
+          <circle cx="420" cy="70" r="3.5" />
+          <circle cx="590" cy="110" r="2.5" />
+          <circle cx="770" cy="65" r="3" />
+          <circle cx="940" cy="120" r="2.5" />
+          <circle cx="1110" cy="75" r="3.5" />
+          <circle cx="1270" cy="105" r="2.5" />
+        </g>
+
+        <!-- Matahari / Bulan -->
+        <g id="celestial-sun" class="sky-celestial" transform="translate(1220, 105)">
+          <circle r="44" fill="#facc15" opacity="0.28" />
+          <circle r="32" fill="#fde047" stroke="#f59e0b" stroke-width="3" />
+        </g>
+        <g id="celestial-moon" class="sky-celestial" transform="translate(1220, 105)" style="opacity: 0;">
+          <circle r="34" fill="#fef9c3" opacity="0.2" />
+          <path d="M 8 -24 A 26 26 0 1 0 24 14 A 20 20 0 1 1 8 -24 Z" fill="#fef08a" />
+        </g>
+
+        <!-- Awan Putih Lembut -->
+        <g class="scenery-cloud" fill="#ffffff">
+          <g transform="translate(180, 95)">
+            <ellipse cx="0" cy="12" rx="46" ry="16" />
+            <circle cx="-18" cy="4" r="20" />
+            <circle cx="8" cy="-4" r="24" />
+            <circle cx="28" cy="6" r="17" />
+          </g>
+          <g transform="translate(680, 82)">
+            <ellipse cx="0" cy="12" rx="52" ry="17" />
+            <circle cx="-22" cy="4" r="22" />
+            <circle cx="6" cy="-6" r="26" />
+            <circle cx="32" cy="6" r="18" />
+          </g>
+        </g>
+
+        <!-- Perbukitan Hijau -->
+        <path
+          class="scenery-hill"
+          d="M -20 430 Q 220 310 500 410 T 1040 395 T 1420 415 L 1420 610 L -20 610 Z"
+          fill="#86efac"
+          opacity="0.72"
+        />
+        <path
+          class="scenery-hill"
+          d="M -20 470 Q 320 385 690 465 T 1420 450 L 1420 610 L -20 610 Z"
+          fill="#4ade80"
+          opacity="0.85"
+        />
+
+        <!-- Rumput & Pohon Ceria -->
+        <g class="scenery-foliage">
+          <rect x="-10" y="510" width="1420" height="100" fill="#22c55e" opacity="0.45" />
+
+          <!-- Pohon Kiri -->
+          <g transform="translate(95, 455)">
+            <rect x="-7" y="10" width="14" height="45" rx="4" fill="#92400e" />
+            <circle cx="0" cy="-6" r="28" fill="#16a34a" />
+            <circle cx="-18" cy="4" r="20" fill="#22c55e" />
+            <circle cx="18" cy="4" r="20" fill="#22c55e" />
+          </g>
+
+          <!-- Pohon Kanan -->
+          <g transform="translate(1305, 450)">
+            <rect x="-7" y="10" width="14" height="45" rx="4" fill="#92400e" />
+            <circle cx="0" cy="-6" r="28" fill="#16a34a" />
+            <circle cx="-18" cy="4" r="20" fill="#22c55e" />
+            <circle cx="18" cy="4" r="20" fill="#22c55e" />
+          </g>
+
+          <!-- Bunga-bunga Kecil -->
+          <g transform="translate(260, 548)">
+            <circle cx="0" cy="-6" r="5" fill="#f472b6" />
+            <circle cx="6" cy="0" r="5" fill="#f472b6" />
+            <circle cx="0" cy="6" r="5" fill="#f472b6" />
+            <circle cx="-6" cy="0" r="5" fill="#f472b6" />
+            <circle cx="0" cy="0" r="4" fill="#fde047" />
+          </g>
+          <g transform="translate(1120, 545)">
+            <circle cx="0" cy="-6" r="5" fill="#fb923c" />
+            <circle cx="6" cy="0" r="5" fill="#fb923c" />
+            <circle cx="0" cy="6" r="5" fill="#fb923c" />
+            <circle cx="-6" cy="0" r="5" fill="#fb923c" />
+            <circle cx="0" cy="0" r="4" fill="#fef08a" />
+          </g>
+        </g>
+      </svg>
+
+      <!-- Canvas Bola Warna-Warni -->
+      <canvas id="ball-canvas"></canvas>
+
+      <!-- Pemberitahuan Singkat di Sudut Arena (tanpa alert) -->
+      <div
+        id="arena-toast"
+        class="hidden absolute bottom-3 left-1/2 -translate-x-1/2 z-10 px-4 py-1.5 rounded-full bg-slate-900/85 text-white text-xs font-extrabold shadow-lg pointer-events-none"
+      ></div>
+    </div>
+
+    <!-- Baris Aksi Cepat di Bawah Arena -->
+    <div class="w-full flex flex-wrap items-center justify-between gap-2 px-1 text-xs sm:text-sm text-slate-700 font-bold">
+      <span>Klik bola berwarna bernomor 1–30 untuk membuka soal klasifikasi hewan!</span>
+      <button
+        type="button"
+        onclick="resetGame()"
+        class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-white hover:bg-orange-50 border border-orange-300 text-orange-700 text-xs sm:text-sm font-extrabold shadow-sm cursor-pointer transition"
+      >
+        <span>🔄</span>
+        <span>Ulangi Permainan</span>
+      </button>
+    </div>
+
+    <!-- Bagian Tengah Bawah: Logo Media Sosial Interaktif -->
+    <div class="w-full flex flex-col items-center justify-center pt-1 pb-2">
+      <div class="inline-flex items-center justify-center gap-4 px-5 py-2 rounded-2xl bg-white/85 backdrop-blur-xs border border-orange-200 shadow-sm">
+        <!-- Logo Instagram -->
+        <a
+          href="https://www.instagram.com/saa.bilaa__?fqnt=MTdmZGo4Z3Rtczdyaw=="
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Buka Instagram"
+          title="Instagram"
+          class="w-10 h-10 rounded-xl bg-gradient-to-tr from-amber-400 via-pink-500 to-purple-600 text-white flex items-center justify-center shadow-sm hover:scale-110 active:scale-95 transition"
+        >
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
+            <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
+            <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
+          </svg>
+        </a>
+
+        <!-- Logo TikTok -->
+        <a
+          href="https://www.tiktok.com/@sabilaa5_?_r=1&_t=ZS-9BlsupWWZmw"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Buka TikTok"
+          title="TikTok"
+          class="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center shadow-sm hover:scale-110 active:scale-95 transition"
+        >
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z"></path>
+          </svg>
+        </a>
+
+        <!-- Logo Facebook -->
+        <a
+          href="https://www.facebook.com/share/1EVitha69p/"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Buka Facebook"
+          title="Facebook"
+          class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-sm hover:scale-110 active:scale-95 transition"
+        >
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M14 13.5h2.5l1-4H14v-2c0-1.03 0-2 2-2h1.5V2.14c-.326-.043-1.557-.14-2.857-.14C11.928 2 10 3.657 10 6.7v2.8H7v4h3V22h4v-8.5z"></path>
+          </svg>
+        </a>
+      </div>
+    </div>
+  </main>
+
+  <!-- MODAL SOAL KUIS -->
+  <div
+    id="quiz-modal"
+    class="hidden fixed inset-0 z-40 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="modal-question-text"
+  >
+    <div class="animate-pop-in bg-white w-full max-w-xl rounded-3xl border-4 border-orange-300 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+      <!-- Header Modal -->
+      <div class="bg-gradient-to-r from-orange-400 via-amber-400 to-yellow-400 px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <span
+            id="modal-ball-badge"
+            class="w-9 h-9 rounded-full bg-white text-orange-600 font-display font-bold text-base flex items-center justify-center shadow"
+          >
+            #1
+          </span>
+          <div>
+            <span id="modal-category-badge" class="inline-block px-2.5 py-0.5 rounded-full bg-white/90 text-slate-800 text-[11px] font-extrabold">
+              Mamalia
+            </span>
+            <p class="text-[11px] font-extrabold text-slate-900/80 mt-0.5">Nilai: +10 Poin</p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onclick="closeModal()"
+          class="w-9 h-9 rounded-full bg-white/90 hover:bg-white text-slate-700 font-bold flex items-center justify-center shadow cursor-pointer transition"
+          aria-label="Tutup modal soal"
+        >
+          ✕
+        </button>
+      </div>
+
+      <!-- Isi Soal -->
+      <div class="p-4 sm:p-6 overflow-y-auto custom-scroll space-y-4">
+        <h2 id="modal-question-text" class="font-display text-base sm:text-lg font-bold text-slate-800 leading-snug">
+          Pertanyaan muncul di sini...
+        </h2>
+
+        <!-- Daftar Pilihan Jawaban -->
+        <div id="modal-options" class="grid grid-cols-1 gap-2.5"></div>
+
+        <!-- Umpan Balik Jawaban -->
+        <div id="modal-feedback" class="hidden rounded-2xl p-3.5 text-xs sm:text-sm font-bold border"></div>
+
+        <!-- Tombol Lanjutkan -->
+        <div class="flex justify-end pt-1">
+          <button
+            id="btn-next-ball"
+            type="button"
+            onclick="closeModal()"
+            class="hidden px-5 py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-display font-bold text-xs sm:text-sm shadow-md cursor-pointer transition"
+          >
+            Lanjut Pilih Bola →
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL SELESAI (30/30 SOAL TERJAWAB) -->
+  <div
+    id="victory-modal"
+    class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
+    role="dialog"
+    aria-modal="true"
+  >
+    <div class="animate-pop-in bg-white w-full max-w-md rounded-3xl border-4 border-emerald-400 shadow-2xl p-6 text-center space-y-4">
+      <div class="text-5xl">🏆</div>
+      <h2 class="font-display text-xl sm:text-2xl font-bold text-slate-800">Hebat Sekali! Semua 30 Bola Selesai!</h2>
+      <p class="text-xs sm:text-sm font-bold text-slate-600">
+        Kamu telah menyelesaikan seluruh soal Klasifikasi Hewan Kelas 3 SD.
+      </p>
+
+      <div class="grid grid-cols-2 gap-3 bg-orange-50 border border-orange-200 rounded-2xl p-3.5">
+        <div>
+          <p class="text-[11px] font-bold text-slate-500">Jawaban Benar</p>
+          <p id="victory-correct" class="font-display text-xl font-bold text-emerald-600 tabular-nums">0/30</p>
+        </div>
+        <div>
+          <p class="text-[11px] font-bold text-slate-500">Total Poin</p>
+          <p id="victory-points" class="font-display text-xl font-bold text-amber-600 tabular-nums">0</p>
+        </div>
+      </div>
+
+      <button
+        type="button"
+        onclick="resetGame()"
+        class="w-full py-3 rounded-2xl bg-gradient-to-r from-orange-400 to-amber-500 hover:from-orange-500 hover:to-amber-600 text-white font-display font-bold text-sm shadow-md cursor-pointer transition"
+      >
+        Main Lagi dari Awal 🔄
+      </button>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * Bank 30 Soal Klasifikasi Hewan (IPAS Kelas 3 SD)
+     */
+    const QUIZ_BANK = [
+      {
+        category: "Mamalia",
+        question: "Kucing termasuk hewan mamalia karena berkembang biak dengan cara...",
+        options: ["Bertelur", "Melahirkan dan menyusui anaknya", "Membelah diri", "Bertunas"],
+        answer: 1,
+        explanation: "Kucing melahirkan anak dan menyusui sehingga termasuk hewan mamalia."
+      },
+      {
+        category: "Unggas (Aves)",
+        question: "Ciri utama yang dimiliki burung merpati dan ayam adalah tubuhnya ditutupi...",
+        options: ["Sisik keras", "Bulu", "Cangkang kapur", "Lendir"],
+        answer: 1,
+        explanation: "Kelompok unggas (aves) memiliki bulu pada tubuhnya."
+      },
+      {
+        category: "Reptil",
+        question: "Buaya dan ular digolongkan sebagai hewan reptil karena kulitnya...",
+        options: ["Berbulu halus", "Bersisik kering", "Selalu basah berlendir", "Berbulu kapas"],
+        answer: 1,
+        explanation: "Reptil umumnya memiliki kulit bersisik kering dan melata."
+      },
+      {
+        category: "Amfibi",
+        question: "Katak disebut hewan amfibi karena dapat hidup di...",
+        options: ["Darat saja", "Air saja", "Dua alam (air dan darat)", "Pohon saja"],
+        answer: 2,
+        explanation: "Amfibi seperti katak dapat hidup di air dan di darat."
+      },
+      {
+        category: "Ikan (Pisces)",
+        question: "Ikan mas bernapas di dalam air menggunakan...",
+        options: ["Paru-paru", "Insang", "Trakea", "Kulit"],
+        answer: 1,
+        explanation: "Ikan bernapas menggunakan insang untuk mengambil oksigen di air."
+      },
+      {
+        category: "Jenis Makanan",
+        question: "Sapi dan kambing memakan rumput serta dedaunan, sehingga disebut...",
+        options: ["Karnivora", "Herbivora", "Omnivora", "Insektivora"],
+        answer: 1,
+        explanation: "Herbivora adalah hewan pemakan tumbuhan seperti rumput dan daun."
+      },
+      {
+        category: "Jenis Makanan",
+        question: "Harimau dan elang memakan daging/mangsa hewan lain, sehingga disebut...",
+        options: ["Herbivora", "Omnivora", "Karnivora", "Frugivora"],
+        answer: 2,
+        explanation: "Karnivora adalah hewan pemakan daging."
+      },
+      {
+        category: "Jenis Makanan",
+        question: "Ayam dan beruang memakan tumbuhan sekaligus hewan kecil, sehingga termasuk...",
+        options: ["Omnivora", "Herbivora", "Karnivora", "Granivora"],
+        answer: 0,
+        explanation: "Omnivora adalah hewan pemakan tumbuhan dan daging/hewan lain."
+      },
+      {
+        category: "Tulang Belakang",
+        question: "Hewan yang memiliki tulang belakang disebut hewan...",
+        options: ["Invertebrata", "Vertebrata", "Serangga", "Moluska"],
+        answer: 1,
+        explanation: "Vertebrata adalah hewan yang memiliki tulang belakang."
+      },
+      {
+        category: "Tanpa Tulang Belakang",
+        question: "Kupu-kupu, belalang, dan cacing tanah tidak memiliki tulang belakang, disebut...",
+        options: ["Vertebrata", "Mamalia", "Invertebrata", "Reptil"],
+        answer: 2,
+        explanation: "Invertebrata adalah hewan yang tidak memiliki tulang belakang."
+      },
+      {
+        category: "Mamalia",
+        question: "Hewan berikut yang merupakan mamalia laut adalah...",
+        options: ["Hiu", "Lumba-lumba", "Gurita", "Ubur-ubur"],
+        answer: 1,
+        explanation: "Lumba-lumba melahirkan dan menyusui anaknya sehingga termasuk mamalia."
+      },
+      {
+        category: "Serangga",
+        question: "Berapa jumlah kaki yang dimiliki seekor serangga dewasa seperti semut atau lebah?",
+        options: ["4 kaki", "6 kaki", "8 kaki", "10 kaki"],
+        answer: 1,
+        explanation: "Serangga dewasa memiliki 6 kaki (3 pasang kaki)."
+      },
+      {
+        category: "Reptil",
+        question: "Kura-kura dan penyu memiliki tempurung keras yang berfungsi untuk...",
+        options: ["Terbang tinggi", "Melindungi tubuh dari bahaya", "Menggali tanah dalam", "Menyimpan air susu"],
+        answer: 1,
+        explanation: "Tempurung keras melindungi tubuh kura-kura dan penyu dari predator."
+      },
+      {
+        category: "Amfibi",
+        question: "Saat masih kecil berbentuk berudu/kecebong, katak bernapas menggunakan...",
+        options: ["Insang", "Paru-paru saja", "Pundi-pundi udara", "Trakea"],
+        answer: 0,
+        explanation: "Berudu hidup di air dan bernapas menggunakan insang."
+      },
+      {
+        category: "Ikan (Pisces)",
+        question: "Alat gerak utama ikan untuk berenang dan menjaga keseimbangan di air adalah...",
+        options: ["Sayap", "Sirip dan ekor", "Kaki berselaput", "Tentakel"],
+        answer: 1,
+        explanation: "Ikan bergerak menggunakan sirip dan ekor."
+      },
+      {
+        category: "Unggas (Aves)",
+        question: "Bebek mudah berjalan di lumpur dan berenang di air karena memiliki...",
+        options: ["Cakar tajam", "Kaki berselaput", "Tanduk bercabang", "Kuku panjang"],
+        answer: 1,
+        explanation: "Selaput di jari kaki bebek membantu berenang dan berjalan di lumpur."
+      },
+      {
+        category: "Jenis Makanan",
+        question: "Kelinci termasuk hewan herbivora karena makanannya berupa...",
+        options: ["Wortel dan sayuran", "Tikus dan burung", "Ikan kecil", "Serangga terbang"],
+        answer: 0,
+        explanation: "Kelinci memakan tumbuhan seperti wortel, kangkung, dan rumput."
+      },
+      {
+        category: "Jenis Makanan",
+        question: "Bentuk gigi taring yang tajam dan runcing biasanya dimiliki oleh hewan...",
+        options: ["Pemakan biji", "Pemakan daging (karnivora)", "Pemakan nektar", "Pemakan rumput saja"],
+        answer: 1,
+        explanation: "Gigi taring yang tajam membantu hewan karnivora mencabik makanan."
+      },
+      {
+        category: "Invertebrata",
+        question: "Hewan manakah yang termasuk kelompok invertebrata bertubuh lunak bercangkang?",
+        options: ["Siput/bekicot", "Kambing", "Merpati", "Ikan lele"],
+        answer: 0,
+        explanation: "Siput atau bekicot tidak bertulang belakang dan memiliki cangkang."
+      },
+      {
+        category: "Mamalia",
+        question: "Kelelawar termasuk mamalia meskipun bisa terbang karena...",
+        options: ["Bertelur di sarang", "Melahirkan dan menyusui anaknya", "Memiliki sisik", "Bernapas dengan insang"],
+        answer: 1,
+        explanation: "Kelelawar adalah mamalia yang menyusui anaknya."
+      },
+      {
+        category: "Reptil",
+        question: "Cicak dapat merayap di dinding dan memutuskan ekornya untuk mengecoh musuh, disebut...",
+        options: ["Kamampuan hibernasi", "Autotomi", "Metamorfosis", "Fotosintesis"],
+        answer: 1,
+        explanation: "Memutuskan ekor untuk melindungi diri pada cicak disebut autotomi."
+      },
+      {
+        category: "Unggas (Aves)",
+        question: "Burung hantu aktif mencari makan pada malam hari dan memiliki mata besar untuk...",
+        options: ["Melihat jelas di tempat gelap", "Menyaring air", "Menggali lubang", "Menempel di batu"],
+        answer: 0,
+        explanation: "Penglihatan tajam membantu burung hantu berburu pada malam hari."
+      },
+      {
+        category: "Amfibi",
+        question: "Kulit katak harus selalu dijaga agar tetap lembap karena membantu proses...",
+        options: ["Pertukaran udara/pernapasan", "Membuat cangkang", "Menumbuhkan bulu", "Menyimpan madu"],
+        answer: 0,
+        explanation: "Kulit katak yang lembap turut membantu pernapasan."
+      },
+      {
+        category: "Ikan (Pisces)",
+        question: "Sebagian besar ikan berkembang biak dengan cara...",
+        options: ["Bertelur", "Melahirkan anak berbulu", "Bertelur lalu menyusui", "Membelah diri"],
+        answer: 0,
+        explanation: "Umumnya ikan berkembang biak dengan bertelur di air."
+      },
+      {
+        category: "Klasifikasi Sederhana",
+        question: "Kelompok hewan berikut yang semuanya hidup di air adalah...",
+        options: ["Paus, ikan tongkol, udang", "Kuda, ayam, kambing", "Rusa, tupai, burung pipit", "Sapi, kucing, kelelawar"],
+        answer: 0,
+        explanation: "Paus, ikan tongkol, dan udang hidup di lingkungan air."
+      },
+      {
+        category: "Klasifikasi Sederhana",
+        question: "Hewan berikut yang berkembang biak dengan bertelur adalah...",
+        options: ["Sapi", "Angsa", "Kuda", "Kerbau"],
+        answer: 1,
+        explanation: "Angsa termasuk unggas yang berkembang biak dengan bertelur."
+      },
+      {
+        category: "Mamalia",
+        question: "Gajah memiliki belalai panjang yang berguna untuk...",
+        options: ["Mengambil makanan dan menyemprotkan air", "Terbang di udara", "Bernapas di dalam lumpur", "Melompat jauh"],
+        answer: 0,
+        explanation: "Belalai gajah berfungsi mengambil makanan, minum, dan menyemprotkan air."
+      },
+      {
+        category: "Serangga",
+        question: "Kupu-kupu mengalami perubahan bentuk dari telur, ulat, kepompong, lalu menjadi kupu-kupu. Proses ini disebut...",
+        options: ["Metamorfosis", "Adaptasi", "Reboisasi", "Erosi"],
+        answer: 0,
+        explanation: "Perubahan bentuk tubuh hewan dalam daur hidupnya disebut metamorfosis."
+      },
+      {
+        category: "Klasifikasi Hewan",
+        question: "Mengapa kita mengelompokkan hewan berdasarkan ciri-cirinya?",
+        options: [
+          "Agar mudah dipelajari dan dikenali persamaannya",
+          "Supaya hewan tidak bisa bergerak",
+          "Agar jumlah hewan berkurang",
+          "Supaya semua hewan warnanya sama"
+        ],
+        answer: 0,
+        explanation: "Klasifikasi memudahkan kita mempelajari dan mengenali persamaan serta perbedaan hewan."
+      },
+      {
+        category: "Klasifikasi Hewan",
+        question: "Bunglon dapat mengubah warna kulitnya menyerupai lingkungan sekitar untuk...",
+        options: ["Menyamarkan diri dari musuh", "Menghasilkan susu", "Menumbuhkan sayap", "Menyimpan makanan di punuk"],
+        answer: 0,
+        explanation: "Perubahan warna kulit (kamuflase) membantu bunglon menyamarkan diri."
+      }
+    ];
+
+    /**
+     * Palet Warna Ceria untuk Bola Warna-Warni Lucu
+     */
+    const BALL_PALETTES = [
+      { main: "#ff595e", light: "#ff9aa2", dark: "#b91c1c" },
+      { main: "#ff924c", light: "#fed7aa", dark: "#c2410c" },
+      { main: "#ffca3a", light: "#fef08a", dark: "#a16207" },
+      { main: "#8ac926", light: "#d9f99d", dark: "#3f6212" },
+      { main: "#1982c4", light: "#bae6fd", dark: "#0369a1" },
+      { main: "#6a4c93", light: "#e9d5ff", dark: "#4c1d95" },
+      { main: "#ec4899", light: "#fbcfe8", dark: "#9d174d" },
+      { main: "#14b8a6", light: "#99f6e4", dark: "#0f766e" }
+    ];
+
+    /**
+     * State Permainan
+     */
+    const state = {
+      balls: [],
+      answeredCount: 0,
+      correctCount: 0,
+      points: 0,
+      isPaused: false,
+      soundEnabled: true,
+      activeBallId: null,
+      answeredCurrentModal: false,
+      timeOfDay: "pagi",
+      toastTimer: null
+    };
+
+    const arenaEl = document.getElementById("arena-container");
+    const canvas = document.getElementById("ball-canvas");
+    const ctx = canvas.getContext("2d");
+
+    /**
+     * Web Audio API Sederhana (tanpa file eksternal)
+     */
+    let audioCtx = null;
+    function playTone(type) {
+      if (!state.soundEnabled) return;
+      try {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume();
+        }
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        if (type === "click") {
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(520, now);
+          osc.frequency.exponentialRampToValueAtTime(760, now + 0.09);
+          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+          osc.start(now);
+          osc.stop(now + 0.11);
+        } else if (type === "correct") {
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(587.33, now);
+          osc.frequency.setValueAtTime(783.99, now + 0.09);
+          osc.frequency.setValueAtTime(1046.5, now + 0.18);
+          gain.gain.setValueAtTime(0.16, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+          osc.start(now);
+          osc.stop(now + 0.35);
+        } else if (type === "wrong") {
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(240, now);
+          osc.frequency.linearRampToValueAtTime(175, now + 0.22);
+          gain.gain.setValueAtTime(0.1, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+          osc.start(now);
+          osc.stop(now + 0.25);
+        }
+      } catch (err) {
+        // Abaikan jika browser membatasi audio
+      }
+    }
+
+    /**
+     * Menampilkan pesan singkat di dalam arena (pengganti alert)
+     */
+    function showArenaToast(message) {
+      const toast = document.getElementById("arena-toast");
+      if (!toast) return;
+      toast.textContent = message;
+      toast.classList.remove("hidden");
+      if (state.toastTimer) clearTimeout(state.toastTimer);
+      state.toastTimer = setTimeout(() => {
+        toast.classList.add("hidden");
+      }, 2100);
+    }
+
+    /**
+     * Pergantian Suasana Alam (Pagi, Siang, Sore, Malam)
+     */
+    function setTimeOfDay(period) {
+      state.timeOfDay = period;
+      arenaEl.classList.remove("time-pagi", "time-siang", "time-sore", "time-malam");
+      arenaEl.classList.add(`time-${period}`);
+
+      document.querySelectorAll(".time-btn").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.time === period);
+      });
+
+      const sunEl = document.getElementById("celestial-sun");
+      const moonEl = document.getElementById("celestial-moon");
+
+      if (period === "malam") {
+        if (sunEl) sunEl.style.opacity = "0";
+        if (moonEl) moonEl.style.opacity = "1";
+      } else {
+        if (sunEl) sunEl.style.opacity = "1";
+        if (moonEl) moonEl.style.opacity = "0";
+      }
+
+      playTone("click");
+    }
+
+    /**
+     * Menyesuaikan ukuran canvas dengan container 21:9 secara responsif
+     */
+    function resizeCanvas() {
+      const rect = arenaEl.getBoundingClientRect();
+      const width = Math.max(280, Math.floor(rect.width));
+      const height = Math.max(180, Math.floor(rect.height));
+
+      const prevWidth = canvas.width || width;
+      const prevHeight = canvas.height || height;
+
+      canvas.width = width;
+      canvas.height = height;
+
+      // Sesuaikan radius bola dan posisi secara proporsional saat ukuran berubah
+      const baseRadius = Math.max(23, Math.min(39, Math.min(width, height) * 0.094));
+      const scaleX = width / prevWidth;
+      const scaleY = height / prevHeight;
+
+      state.balls.forEach((ball) => {
+        ball.radius = baseRadius;
+        ball.x = Math.min(width - ball.radius - 4, Math.max(ball.radius + 4, ball.x * scaleX));
+        ball.y = Math.min(height - ball.radius - 4, Math.max(ball.radius + 4, ball.y * scaleY));
+      });
+    }
+
+    /**
+     * Membuat 30 Bola Warna-Warni Lucu (tanpa mata) dengan kecepatan lincah
+     */
+    function initBalls() {
+      const width = canvas.width || 900;
+      const height = canvas.height || 380;
+      const radius = Math.max(23, Math.min(39, Math.min(width, height) * 0.094));
+
+      state.balls = [];
+      for (let i = 0; i < 30; i++) {
+        const palette = BALL_PALETTES[i % BALL_PALETTES.length];
+        const angle = (Math.PI * 2 * i) / 30 + (Math.random() - 0.5) * 0.6;
+        const speed = 2.4 + Math.random() * 1.6;
+
+        // Penempatan awal terdistribusi merata agar tidak menumpuk
+        const cols = 10;
+        const rows = 3;
+        const col = i % cols;
+        const row = Math.floor(i / cols) % rows;
+        const cellW = (width - radius * 2.5) / cols;
+        const cellH = (height - radius * 2.5) / rows;
+        const x = radius * 1.25 + col * cellW + cellW * 0.5 + (Math.random() - 0.5) * (cellW * 0.35);
+        const y = radius * 1.25 + row * cellH + cellH * 0.5 + (Math.random() - 0.5) * (cellH * 0.35);
+
+        state.balls.push({
+          id: i + 1,
+          questionIndex: i,
+          x: Math.min(width - radius - 4, Math.max(radius + 4, x)),
+          y: Math.min(height - radius - 4, Math.max(radius + 4, y)),
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          radius: radius,
+          palette: palette,
+          answered: false,
+          isCorrect: null
+        });
+      }
+    }
+
+    /**
+     * Memperbarui posisi & pantulan bola di dalam kotak arena
+     */
+    function updatePhysics() {
+      if (state.isPaused) return;
+      const width = canvas.width;
+      const height = canvas.height;
+      const balls = state.balls;
+
+      // Gerak dan pantulan dinding
+      for (let i = 0; i < balls.length; i++) {
+        const b = balls[i];
+        b.x += b.vx;
+        b.y += b.vy;
+
+        if (b.x - b.radius < 2) {
+          b.x = b.radius + 2;
+          b.vx = Math.abs(b.vx);
+        } else if (b.x + b.radius > width - 2) {
+          b.x = width - b.radius - 2;
+          b.vx = -Math.abs(b.vx);
+        }
+
+        if (b.y - b.radius < 2) {
+          b.y = b.radius + 2;
+          b.vy = Math.abs(b.vy);
+        } else if (b.y + b.radius > height - 2) {
+          b.y = height - b.radius - 2;
+          b.vy = -Math.abs(b.vy);
+        }
+      }
+
+      // Pantulan antar bola agar tetap terurai
+      for (let i = 0; i < balls.length; i++) {
+        for (let j = i + 1; j < balls.length; j++) {
+          const a = balls[i];
+          const b = balls[j];
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const dist = Math.hypot(dx, dy);
+          const minDist = a.radius + b.radius;
+
+          if (dist > 0 && dist < minDist) {
+            const overlap = (minDist - dist) * 0.5;
+            const nx = dx / dist;
+            const ny = dy / dist;
+
+            a.x -= nx * overlap;
+            a.y -= ny * overlap;
+            b.x += nx * overlap;
+            b.y += ny * overlap;
+
+            const dvx = b.vx - a.vx;
+            const dvy = b.vy - a.vy;
+            const dot = dvx * nx + dvy * ny;
+
+            if (dot < 0) {
+              a.vx += dot * nx;
+              a.vy += dot * ny;
+              b.vx -= dot * nx;
+              b.vy -= dot * ny;
+            }
+          }
+        }
+      }
+    }
+
+    /**
+     * Menggambar bola warna-warni lucu (tanpa mata) + warna abu-abu jika sudah terjawab
+     */
+    function drawBalls() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      for (let i = 0; i < state.balls.length; i++) {
+        const b = state.balls[i];
+        ctx.save();
+
+        // Bayangan lembut di bawah bola
+        ctx.beginPath();
+        ctx.ellipse(b.x, b.y + b.radius * 0.85, b.radius * 0.72, b.radius * 0.24, 0, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(15, 23, 42, 0.16)";
+        ctx.fill();
+
+        // Gradien warna bola (abu-abu jika sudah terjawab, warna-warni ceria jika belum)
+        const grad = ctx.createRadialGradient(
+          b.x - b.radius * 0.3,
+          b.y - b.radius * 0.32,
+          b.radius * 0.12,
+          b.x,
+          b.y,
+          b.radius
+        );
+
+        if (b.answered) {
+          grad.addColorStop(0, "#cbd5e1");
+          grad.addColorStop(0.65, "#94a3b8");
+          grad.addColorStop(1, "#64748b");
+        } else {
+          grad.addColorStop(0, b.palette.light);
+          grad.addColorStop(0.55, b.palette.main);
+          grad.addColorStop(1, b.palette.dark);
+        }
+
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        // Garis tepi bola
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = b.answered ? "#475569" : "rgba(255, 255, 255, 0.85)";
+        ctx.stroke();
+
+        // Kilau kecil lucu di pojok atas kiri bola (tanpa mata)
+        ctx.beginPath();
+        ctx.ellipse(
+          b.x - b.radius * 0.34,
+          b.y - b.radius * 0.34,
+          b.radius * 0.22,
+          b.radius * 0.12,
+          -Math.PI / 5,
+          0,
+          Math.PI * 2
+        );
+        ctx.fillStyle = "rgba(255, 255, 255, 0.55)";
+        ctx.fill();
+
+        // Nomor soal di tengah bola
+        const fontSize = Math.max(12, Math.round(b.radius * 0.64));
+        ctx.font = `700 ${fontSize}px 'Fredoka', sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.lineWidth = 3.5;
+        ctx.strokeStyle = b.answered ? "#334155" : "rgba(15, 23, 42, 0.45)";
+        ctx.strokeText(String(b.id), b.x, b.y + 1);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText(String(b.id), b.x, b.y + 1);
+
+        ctx.restore();
+      }
+    }
+
+    /**
+     * Loop animasi utama
+     */
+    function animate() {
+      updatePhysics();
+      drawBalls();
+      requestAnimationFrame(animate);
+    }
+
+    /**
+     * Memperbarui angka statistik di header
+     */
+    function updateHeaderStats() {
+      const progressEl = document.getElementById("header-progress");
+      const correctEl = document.getElementById("header-correct");
+      const pointsEl = document.getElementById("header-points");
+
+      if (progressEl) progressEl.textContent = `${state.answeredCount}/30`;
+      if (correctEl) correctEl.textContent = String(state.correctCount);
+      if (pointsEl) pointsEl.textContent = String(state.points);
+    }
+
+    /**
+     * Membuka modal soal ketika bola diklik
+     */
+    function openQuizModal(ball) {
+      if (ball.answered) {
+        showArenaToast(`Bola #${ball.id} berwarna abu-abu karena soal sudah terjawab!`);
+        return;
+      }
+
+      state.isPaused = true;
+      updatePauseUI();
+      state.activeBallId = ball.id;
+      state.answeredCurrentModal = false;
+
+      const quiz = QUIZ_BANK[ball.questionIndex];
+      const badgeEl = document.getElementById("modal-ball-badge");
+      const catEl = document.getElementById("modal-category-badge");
+      const questionEl = document.getElementById("modal-question-text");
+      const optionsEl = document.getElementById("modal-options");
+      const feedbackEl = document.getElementById("modal-feedback");
+      const nextBtn = document.getElementById("btn-next-ball");
+
+      badgeEl.textContent = `#${ball.id}`;
+      catEl.textContent = quiz.category;
+      questionEl.textContent = quiz.question;
+
+      feedbackEl.classList.add("hidden");
+      feedbackEl.className = "hidden rounded-2xl p-3.5 text-sm font-bold border";
+      nextBtn.classList.add("hidden");
+
+      optionsEl.innerHTML = "";
+      const labels = ["A", "B", "C", "D"];
+
+      quiz.options.forEach((optText, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className =
+          "option-btn w-full text-left px-4 py-3 rounded-2xl bg-slate-50 hover:bg-orange-50 border-2 border-slate-200 hover:border-orange-400 text-slate-800 font-bold text-sm sm:text-base flex items-center gap-3 cursor-pointer";
+        btn.innerHTML = `
+          <span class="w-7 h-7 rounded-xl bg-orange-100 text-orange-700 font-display font-bold text-sm flex items-center justify-center shrink-0">
+            ${labels[idx]}
+          </span>
+          <span class="text-xs sm:text-sm">${optText}</span>
+        `;
+        btn.addEventListener("click", () => handleSelectOption(idx, btn));
+        optionsEl.appendChild(btn);
+      });
+
+      document.getElementById("quiz-modal").classList.remove("hidden");
+    }
+
+    /**
+     * Menangani pilihan jawaban siswa
+     */
+    function handleSelectOption(selectedIdx, clickedBtn) {
+      if (state.answeredCurrentModal) return;
+      state.answeredCurrentModal = true;
+
+      const ball = state.balls.find((b) => b.id === state.activeBallId);
+      if (!ball) return;
+
+      const quiz = QUIZ_BANK[ball.questionIndex];
+      const allOptionBtns = document.querySelectorAll("#modal-options .option-btn");
+      const feedbackEl = document.getElementById("modal-feedback");
+      const nextBtn = document.getElementById("btn-next-ball");
+
+      allOptionBtns.forEach((b) => {
+        b.disabled = true;
+        b.classList.remove("hover:bg-orange-50", "hover:border-orange-400");
+      });
+
+      ball.answered = true;
+      state.answeredCount += 1;
+
+      const isCorrect = selectedIdx === quiz.answer;
+      ball.isCorrect = isCorrect;
+
+      if (isCorrect) {
+        state.correctCount += 1;
+        state.points += 10;
+        playTone("correct");
+
+        clickedBtn.classList.remove("bg-slate-50", "border-slate-200");
+        clickedBtn.classList.add("bg-emerald-100", "border-emerald-500", "text-emerald-950");
+
+        feedbackEl.classList.remove("hidden");
+        feedbackEl.classList.add("bg-emerald-50", "border-emerald-300", "text-emerald-900");
+        feedbackEl.innerHTML = `🎉 <strong>Benar sekali! (+10 Poin)</strong><br/><span class="font-semibold">${quiz.explanation}</span>`;
+      } else {
+        playTone("wrong");
+
+        clickedBtn.classList.remove("bg-slate-50", "border-slate-200");
+        clickedBtn.classList.add("bg-rose-100", "border-rose-500", "text-rose-950", "animate-shake");
+
+        const rightBtn = allOptionBtns[quiz.answer];
+        if (rightBtn) {
+          rightBtn.classList.remove("bg-slate-50", "border-slate-200");
+          rightBtn.classList.add("bg-emerald-100", "border-emerald-500", "text-emerald-950");
+        }
+
+        feedbackEl.classList.remove("hidden");
+        feedbackEl.classList.add("bg-rose-50", "border-rose-300", "text-rose-900");
+        feedbackEl.innerHTML = `💡 <strong>Kurang tepat!</strong> Bola kini berubah abu-abu karena soal sudah terjawab.<br/><span class="font-semibold">${quiz.explanation}</span>`;
+      }
+
+      updateHeaderStats();
+      nextBtn.classList.remove("hidden");
+    }
+
+    /**
+     * Menutup modal soal dan melanjutkan gerak bola
+     */
+    function closeModal() {
+      document.getElementById("quiz-modal").classList.add("hidden");
+      state.activeBallId = null;
+
+      if (state.answeredCount >= 30) {
+        document.getElementById("victory-correct").textContent = `${state.correctCount}/30`;
+        document.getElementById("victory-points").textContent = String(state.points);
+        document.getElementById("victory-modal").classList.remove("hidden");
+      } else {
+        state.isPaused = false;
+        updatePauseUI();
+      }
+    }
+
+    /**
+     * Tombol Jeda / Lanjutkan
+     */
+    function togglePause() {
+      if (!document.getElementById("quiz-modal").classList.contains("hidden")) return;
+      state.isPaused = !state.isPaused;
+      updatePauseUI();
+      playTone("click");
+    }
+
+    function updatePauseUI() {
+      const iconEl = document.getElementById("pause-icon");
+      const labelEl = document.getElementById("pause-label");
+      const bannerEl = document.getElementById("paused-banner");
+
+      if (state.isPaused) {
+        if (iconEl) iconEl.textContent = "▶️";
+        if (labelEl) labelEl.textContent = "Lanjut";
+        if (bannerEl) {
+          bannerEl.classList.remove("hidden");
+          bannerEl.classList.add("inline-flex");
+        }
+      } else {
+        if (iconEl) iconEl.textContent = "⏸️";
+        if (labelEl) labelEl.textContent = "Jeda";
+        if (bannerEl) {
+          bannerEl.classList.add("hidden");
+          bannerEl.classList.remove("inline-flex");
+        }
+      }
+    }
+
+    /**
+     * Tombol Suara
+     */
+    function toggleSound() {
+      state.soundEnabled = !state.soundEnabled;
+      const iconEl = document.getElementById("sound-icon");
+      if (iconEl) {
+        iconEl.textContent = state.soundEnabled ? "🔊" : "🔇";
+      }
+      if (state.soundEnabled) playTone("click");
+    }
+
+    /**
+     * Tombol Layar Penuh (Full-Screen)
+     */
+    function toggleFullscreen() {
+      const docEl = document.documentElement;
+      const isFull = document.fullscreenElement || document.webkitFullscreenElement;
+
+      if (!isFull) {
+        const req = docEl.requestFullscreen || docEl.webkitRequestFullscreen;
+        if (req) {
+          Promise.resolve(req.call(docEl)).catch(() => {
+            showArenaToast("Mode layar penuh dibatasi oleh tampilan pratinjau.");
+          });
+        } else {
+          showArenaToast("Browser tidak mendukung mode layar penuh.");
+        }
+      } else {
+        const exit = document.exitFullscreen || document.webkitExitFullscreen;
+        if (exit) {
+          Promise.resolve(exit.call(document)).catch(() => {});
+        }
+      }
+      playTone("click");
+    }
+
+    function updateFullscreenUI() {
+      const isFull = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+      const enterIcon = document.getElementById("fullscreen-icon-enter");
+      const exitIcon = document.getElementById("fullscreen-icon-exit");
+      const labelEl = document.getElementById("fullscreen-label");
+
+      if (enterIcon && exitIcon) {
+        enterIcon.classList.toggle("hidden", isFull);
+        exitIcon.classList.toggle("hidden", !isFull);
+      }
+      if (labelEl) {
+        labelEl.textContent = isFull ? "Keluar Layar Penuh" : "Layar Penuh";
+      }
+      setTimeout(resizeCanvas, 80);
+    }
+
+    document.addEventListener("fullscreenchange", updateFullscreenUI);
+    document.addEventListener("webkitfullscreenchange", updateFullscreenUI);
+
+    /**
+     * Mengulang permainan dari awal
+     */
+    function resetGame() {
+      state.answeredCount = 0;
+      state.correctCount = 0;
+      state.points = 0;
+      state.isPaused = false;
+      state.activeBallId = null;
+      state.answeredCurrentModal = false;
+
+      document.getElementById("quiz-modal").classList.add("hidden");
+      document.getElementById("victory-modal").classList.add("hidden");
+
+      updatePauseUI();
+      updateHeaderStats();
+      resizeCanvas();
+      initBalls();
+      playTone("click");
+    }
+
+    /**
+     * Deteksi klik / sentuh pada bola di canvas
+     */
+    canvas.addEventListener("click", (event) => {
+      if (state.isPaused) return;
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = canvas.width / rect.width;
+      const scaleY = canvas.height / rect.height;
+      const clickX = (event.clientX - rect.left) * scaleX;
+      const clickY = (event.clientY - rect.top) * scaleY;
+
+      // Cek dari bola paling atas (terakhir digambar)
+      for (let i = state.balls.length - 1; i >= 0; i--) {
+        const b = state.balls[i];
+        const dist = Math.hypot(clickX - b.x, clickY - b.y);
+        if (dist <= b.radius + 4) {
+          playTone("click");
+          openQuizModal(b);
+          break;
+        }
+      }
+    });
+
+    window.addEventListener("resize", () => {
+      resizeCanvas();
+    });
+
+    window.addEventListener("DOMContentLoaded", () => {
+      resizeCanvas();
+      initBalls();
+      updateHeaderStats();
+      setTimeOfDay("pagi");
+      animate();
+    });
+  </script>
+</body>
+</html>
